@@ -1,0 +1,348 @@
+services:
+  # 初始化数据卷权限
+  init-volume:
+    image: alpine:latest
+    volumes:
+      - ${DATA_ROOT}/monitoring-vm:/data
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /data/victoriametrics /data/victorialogs /data/grafana \
+          /data/vmagent/x86 /data/vmagent/arm1 /data/vmagent/arm2 \
+          /data/vmagent/arm3 /data/vmagent/arm4 /data/vmagent/arm5 &&
+        chown -R 65534:65534 /data/victoriametrics /data/victorialogs &&
+        chown -R 472:472 /data/grafana &&
+        echo 'All volume permissions updated'
+    restart: no
+
+  # VictoriaMetrics - 指标存储 (服务端口 9100)
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.136.0
+    container_name: victoriametrics
+    networks:
+      - network-logs
+    ports:
+      - "9100:9100"
+    restart: unless-stopped
+    volumes:
+      - ${DATA_ROOT}/monitoring-vm/victoriametrics:/victoria-metrics-data
+    command:
+      - '--storageDataPath=/victoria-metrics-data'
+      - '--retentionPeriod=${VM_RETENTION_PERIOD:-12}'
+      - '--httpListenAddr=:9100'
+    environment:
+      - TZ=Asia/Shanghai
+    depends_on:
+      init-volume:
+        condition: service_completed_successfully
+
+  # VictoriaLogs - 日志存储 (服务端口 9101)
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.48.0
+    container_name: victorialogs
+    networks:
+      - network-logs
+    ports:
+      - "9101:9101"
+    restart: unless-stopped
+    volumes:
+      - ${DATA_ROOT}/monitoring-vm/victorialogs:/victoria-logs-data
+    command:
+      - '--storageDataPath=/victoria-logs-data'
+      - '--retentionPeriod=${VM_RETENTION_PERIOD:-12}'
+      - '--httpListenAddr=:9101'
+    environment:
+      - TZ=Asia/Shanghai
+    depends_on:
+      init-volume:
+        condition: service_completed_successfully
+
+  # Grafana - 可视化 (服务端口 9102)
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: grafana
+    networks:
+      - network-logs
+    ports:
+      - "9102:9102"
+    restart: unless-stopped
+    volumes:
+      - ${DATA_ROOT}/monitoring-vm/grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_SERVER_HTTP_PORT=9102
+      - TZ=Asia/Shanghai
+    depends_on:
+      - victoriametrics
+      - victorialogs
+
+  # Target Discovery - 设备自动发现 & 告警规则管理服务 (服务端口 9106)
+  target-discovery:
+    image: target-discovery:local
+    build:
+      context: ./target-discovery
+      dockerfile: Dockerfile
+    container_name: target-discovery
+    networks:
+      - network-logs
+    ports:
+      - "9106:9106"
+    restart: unless-stopped
+    environment:
+      - DEVICE_API_URL=${DEVICE_API_URL:-}
+      - DEVICE_API_TOKEN=${DEVICE_API_TOKEN:-}
+      - AUTH_URL=${AUTH_URL:-}
+      - AUTH_USER=${AUTH_USER:-}
+      - AUTH_PASSWORD=${AUTH_PASSWORD:-}
+      - AUTH_AREA_CODE=${AUTH_AREA_CODE:-}
+      - TOKEN_EXPIRE_MINUTES=${TOKEN_EXPIRE_MINUTES:-110}
+      - X86_FALLBACK_FILE=${X86_FALLBACK_FILE:-/etc/target-discovery/targets-x86.json}
+      - DC_NAME=${DC_NAME}
+      - DC_LABEL=${DC_LABEL}
+      - ARM_GROUP_COUNT=${ARM_GROUP_COUNT:-5}
+      - TARGETS_REFRESH_INTERVAL_SECONDS=${TARGETS_REFRESH_INTERVAL_SECONDS:-25}
+      - RULES_DIR=/etc/vmalert/rules
+      - GRAFANA_URL=${GRAFANA_URL:-http://grafana:9102}
+      - GRAFANA_TOKEN=${GRAFANA_TOKEN:-}
+      - LISTEN_PORT=9106
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./targets-active/targets-x86.json:/etc/target-discovery/targets-x86.json:ro
+      - ./vmalert/rules:/etc/vmalert/rules
+    depends_on:
+      - victoriametrics
+
+  # vmagent-x86 - x86 服务器采集 (≤100 台)
+  vmagent-x86:
+    image: victoriametrics/vmagent:v1.138.0
+    container_name: vmagent-x86
+    networks:
+      - network-logs
+    restart: unless-stopped
+    volumes:
+      - ./vmagent-active/vmagent-x86${VMAGENT_CONFIG_SUFFIX}.yml:/etc/vmagent/vmagent.yml:ro
+      - ./targets-active:/etc/vmagent/targets:ro
+      - ${DATA_ROOT}/monitoring-vm/vmagent/x86:/vmagentdata
+    command:
+      - '--promscrape.config=/etc/vmagent/vmagent.yml'
+      - '--promscrape.httpSDCheckInterval=${TARGETS_REFRESH_INTERVAL:-30s}'
+      - '--remoteWrite.url=http://victoriametrics:9100/api/v1/write'
+      - '--httpListenAddr=:9109'
+    depends_on:
+      - victoriametrics
+
+  # vmagent-arm-1 - ARM 设备采集组1 (≤2,000 台)
+  vmagent-arm-1:
+    image: victoriametrics/vmagent:v1.138.0
+    container_name: vmagent-arm-1
+    profiles: ["arm1", "arm2", "arm3", "arm4", "arm5"]
+    networks:
+      - network-logs
+    restart: unless-stopped
+    volumes:
+      - ./vmagent-active/vmagent-arm-1${VMAGENT_CONFIG_SUFFIX}.yml:/etc/vmagent/vmagent.yml:ro
+      - ./targets-active:/etc/vmagent/targets:ro
+      - ${DATA_ROOT}/monitoring-vm/vmagent/arm1:/vmagentdata
+    command:
+      - '--promscrape.config=/etc/vmagent/vmagent.yml'
+      - '--promscrape.httpSDCheckInterval=${TARGETS_REFRESH_INTERVAL:-30s}'
+      - '--remoteWrite.url=http://victoriametrics:9100/api/v1/write'
+      - '--httpListenAddr=:9109'
+    depends_on:
+      - victoriametrics
+
+  # vmagent-arm-2 - ARM 设备采集组2 (≤2,000 台)
+  vmagent-arm-2:
+    image: victoriametrics/vmagent:v1.138.0
+    container_name: vmagent-arm-2
+    profiles: ["arm2", "arm3", "arm4", "arm5"]
+    networks:
+      - network-logs
+    restart: unless-stopped
+    volumes:
+      - ./vmagent-active/vmagent-arm-2${VMAGENT_CONFIG_SUFFIX}.yml:/etc/vmagent/vmagent.yml:ro
+      - ./targets-active:/etc/vmagent/targets:ro
+      - ${DATA_ROOT}/monitoring-vm/vmagent/arm2:/vmagentdata
+    command:
+      - '--promscrape.config=/etc/vmagent/vmagent.yml'
+      - '--promscrape.httpSDCheckInterval=${TARGETS_REFRESH_INTERVAL:-30s}'
+      - '--remoteWrite.url=http://victoriametrics:9100/api/v1/write'
+      - '--httpListenAddr=:9109'
+    depends_on:
+      - victoriametrics
+
+  # vmagent-arm-3 - ARM 设备采集组3 (≤2,000 台)
+  vmagent-arm-3:
+    image: victoriametrics/vmagent:v1.138.0
+    container_name: vmagent-arm-3
+    profiles: ["arm3", "arm4", "arm5"]
+    networks:
+      - network-logs
+    restart: unless-stopped
+    volumes:
+      - ./vmagent-active/vmagent-arm-3${VMAGENT_CONFIG_SUFFIX}.yml:/etc/vmagent/vmagent.yml:ro
+      - ./targets-active:/etc/vmagent/targets:ro
+      - ${DATA_ROOT}/monitoring-vm/vmagent/arm3:/vmagentdata
+    command:
+      - '--promscrape.config=/etc/vmagent/vmagent.yml'
+      - '--promscrape.httpSDCheckInterval=${TARGETS_REFRESH_INTERVAL:-30s}'
+      - '--remoteWrite.url=http://victoriametrics:9100/api/v1/write'
+      - '--httpListenAddr=:9109'
+    depends_on:
+      - victoriametrics
+
+  # vmagent-arm-4 - ARM 设备采集组4 (≤2,000 台)
+  vmagent-arm-4:
+    image: victoriametrics/vmagent:v1.138.0
+    container_name: vmagent-arm-4
+    profiles: ["arm4", "arm5"]
+    networks:
+      - network-logs
+    restart: unless-stopped
+    volumes:
+      - ./vmagent-active/vmagent-arm-4${VMAGENT_CONFIG_SUFFIX}.yml:/etc/vmagent/vmagent.yml:ro
+      - ./targets-active:/etc/vmagent/targets:ro
+      - ${DATA_ROOT}/monitoring-vm/vmagent/arm4:/vmagentdata
+    command:
+      - '--promscrape.config=/etc/vmagent/vmagent.yml'
+      - '--promscrape.httpSDCheckInterval=${TARGETS_REFRESH_INTERVAL:-30s}'
+      - '--remoteWrite.url=http://victoriametrics:9100/api/v1/write'
+      - '--httpListenAddr=:9109'
+    depends_on:
+      - victoriametrics
+
+  # vmagent-arm-5 - ARM 设备采集组5 (≤2,000 台)
+  vmagent-arm-5:
+    image: victoriametrics/vmagent:v1.138.0
+    container_name: vmagent-arm-5
+    profiles: ["arm5"]
+    networks:
+      - network-logs
+    restart: unless-stopped
+    volumes:
+      - ./vmagent-active/vmagent-arm-5${VMAGENT_CONFIG_SUFFIX}.yml:/etc/vmagent/vmagent.yml:ro
+      - ./targets-active:/etc/vmagent/targets:ro
+      - ${DATA_ROOT}/monitoring-vm/vmagent/arm5:/vmagentdata
+    command:
+      - '--promscrape.config=/etc/vmagent/vmagent.yml'
+      - '--promscrape.httpSDCheckInterval=${TARGETS_REFRESH_INTERVAL:-30s}'
+      - '--remoteWrite.url=http://victoriametrics:9100/api/v1/write'
+      - '--httpListenAddr=:9109'
+    depends_on:
+      - victoriametrics
+
+  # vmalert - 告警规则引擎 (服务端口 9103)
+  vmalert:
+    image: victoriametrics/vmalert:v1.138.0
+    container_name: vmalert
+    networks:
+      - network-logs
+    ports:
+      - "9103:9103"
+    restart: unless-stopped
+    volumes:
+      - ./vmalert/rules:/etc/vmalert/rules
+    command:
+      - '--rule=/etc/vmalert/rules/*.yml'
+      - '--configCheckInterval=30s'
+      - '--datasource.url=http://victoriametrics:9100'
+      - '--remoteWrite.url=http://victoriametrics:9100'
+      - '--remoteRead.url=http://victoriametrics:9100'
+      - '--notifier.url=http://alertmanager:9104'
+      - '--external.url=${VMALERT_EXTERNAL_URL}'
+      - '--httpListenAddr=:9103'
+    environment:
+      - TZ=Asia/Shanghai
+    depends_on:
+      - victoriametrics
+      - alertmanager
+      - target-discovery
+
+  # JSON Exporter - JSON 端点到 Prometheus 指标转换代理 (服务端口 9107)
+  json-exporter:
+    image: prometheuscommunity/json-exporter:v0.7.0
+    container_name: json-exporter
+    networks:
+      - network-logs
+    ports:
+      - "9107:9107"
+    restart: unless-stopped
+    volumes:
+      - ./json_exporter/config.yml:/config.yml:ro
+    command:
+      - '--config.file=/config.yml'
+      - '--web.listen-address=:9107'
+    environment:
+      - TZ=Asia/Shanghai
+
+  # Alertmanager - 告警路由与通知 (服务端口 9104)
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: alertmanager
+    networks:
+      - network-logs
+    ports:
+      - "9104:9104"
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+      - '--cluster.listen-address='
+      - '--web.listen-address=:9104'
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager/templates:/etc/alertmanager/templates:ro
+    environment:
+      - TZ=Asia/Shanghai
+
+  # 企业微信 Webhook 转发（支持多通道）(服务端口 9105)
+  wechat-webhook:
+    image: wechat-webhook:local
+    build:
+      context: ./wechat-webhook
+      dockerfile: Dockerfile
+    container_name: wechat-webhook
+    networks:
+      - network-logs
+    ports:
+      - "9105:9105"
+    restart: unless-stopped
+    environment:
+      - WECHAT_WEBHOOK_URL=${WECHAT_WEBHOOK_URL}
+      - WECHAT_CHANNELS=${WECHAT_CHANNELS:-}
+      - RETRY_COUNT=${RETRY_COUNT:-3}
+      - RETRY_BASE_DELAY=${RETRY_BASE_DELAY:-1s}
+      - SEND_RATE_LIMIT=${SEND_RATE_LIMIT:-20}
+      - MAX_CONTENT_LEN=${MAX_CONTENT_LEN:-3900}
+      - SUMMARY_THRESHOLD=${SUMMARY_THRESHOLD:-20}
+      - GRAFANA_BASE_URL=${GRAFANA_BASE_URL:-}
+      - LISTEN_PORT=9105
+      - TZ=Asia/Shanghai
+
+  # 测试用 node_exporter - 用于验证 vmalert 告警规则 (服务端口 9108)
+  test-node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: test-node-exporter
+    hostname: test-node-exporter
+    profiles: ["test"]
+    networks:
+      network-logs:
+        ipv4_address: 10.20.0.100
+    ports:
+      - "9108:9108"
+    restart: unless-stopped
+    command:
+      - '--web.listen-address=:9108'
+    environment:
+      - TZ=Asia/Shanghai
+
+networks:
+  network-logs:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:-10.10.0.0/16}

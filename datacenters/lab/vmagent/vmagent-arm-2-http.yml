@@ -1,0 +1,61 @@
+global:
+  scrape_interval: 15s
+  external_labels:
+    cluster: "prod-monitoring"
+    datacenter: "lab"
+    datacenter_name: "实验室"
+    replica: "vmagent-arm-2"
+
+scrape_configs:
+  - job_name: 'vmagent'
+    static_configs:
+      - targets: ['localhost:9109']
+
+  - job_name: 'arm-02'
+    metrics_path: /metrics
+    scrape_interval: 15s
+    http_sd_configs:
+      - url: 'http://target-discovery:8080/api/targets/arm-2'
+    relabel_configs:
+      - source_labels: [job]
+        regex: '(.+)'
+        replacement: 'arm-02'
+        target_label: job
+      # 将端口从 8999 替换为 9100
+      - source_labels: [__address__]
+        regex: '(.+):8999'
+        replacement: '${1}:9100'
+        target_label: __address__
+      # instance 仅保留 IP，不带端口
+      - source_labels: [__address__]
+        regex: '(.+):\d+'
+        replacement: '${1}'
+        target_label: instance
+
+  - job_name: 'arm-health-check-02'
+    metrics_path: /probe
+    scrape_interval: 60s
+    scrape_timeout: 30s
+    http_sd_configs:
+      - url: 'http://target-discovery:8080/api/targets/arm-2'
+    relabel_configs:
+      - source_labels: [job]
+        regex: '(.+)'
+        replacement: 'arm-health-check-02'
+        target_label: job
+      - source_labels: [__address__]
+        regex: '(.+):9100'
+        replacement: '${1}:8999'
+        target_label: __address__
+      - source_labels: [__address__]
+        regex: '(.+)'
+        replacement: 'http://${1}/health-check'
+        target_label: __param_target
+      - source_labels: [__address__]
+        regex: '(.+):\d+'
+        replacement: '${1}'
+        target_label: instance
+      - target_label: __param_module
+        replacement: default
+      - target_label: __address__
+        replacement: json-exporter:9107

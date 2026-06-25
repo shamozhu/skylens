@@ -1,0 +1,47 @@
+groups:
+  - name: container-network
+    rules:
+      - alert: ContainerIntranetUnreachable
+        expr: |
+          label_replace(
+            docker_container_network_intranet_reachable{job=~"arm-0[1-9]"} == 0,
+            "slot", "$1号槽位", "container", "vp([0-9]+)-.*"
+          )
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: '云机内网不可达 - {{ $labels.instance }} {{ $labels.slot }} → {{ $labels.target }} [{{ $labels.datacenter_name }}]'
+          description: '板卡：{{ $labels.instance }} 的 {{ $labels.slot }} 云机 {{ $labels.container }} 无法访问内网目标 {{ $labels.target }} (类型: {{ $labels.target_type }})，持续超过 15 分钟'
+          resolved_summary: '云机内网已恢复 - {{ $labels.instance }} {{ $labels.slot }} → {{ $labels.target }} [{{ $labels.datacenter_name }}]'
+          resolved_description: '板卡：{{ $labels.instance }} 的 {{ $labels.slot }} 云机 {{ $labels.container }} 已恢复访问内网目标 {{ $labels.target }}'
+
+      - alert: ContainerInternetUnreachable
+        expr: |
+          label_replace(
+            docker_container_network_internet_reachable{job=~"arm-0[1-9]"} == 0,
+            "slot", "$1号槽位", "container", "vp([0-9]+)-.*"
+          )
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: '云机外网不可达 - {{ $labels.instance }} {{ $labels.slot }} → {{ $labels.target }} [{{ $labels.datacenter_name }}]'
+          description: '板卡：{{ $labels.instance }} 的 {{ $labels.slot }} 云机 {{ $labels.container }} 无法访问外网目标 {{ $labels.target }} (协议: {{ $labels.protocol }})，持续超过 15 分钟'
+          resolved_summary: '云机外网已恢复 - {{ $labels.instance }} {{ $labels.slot }} → {{ $labels.target }} [{{ $labels.datacenter_name }}]'
+          resolved_description: '板卡：{{ $labels.instance }} 的 {{ $labels.slot }} 云机 {{ $labels.container }} 已恢复访问外网目标 {{ $labels.target }}'
+
+      - alert: ContainerNetworkProbeStale
+        expr: |
+          label_replace(
+            time() - docker_container_network_probe_timestamp_seconds{job=~"arm-0[1-9]"} > 300,
+            "slot", "$1号槽位", "container", "vp([0-9]+)-.*"
+          )
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: '云机网络探测数据过期 - {{ $labels.instance }} {{ $labels.slot }} [{{ $labels.datacenter_name }}]'
+          description: '板卡：{{ $labels.instance }} 的 {{ $labels.slot }} 云机 {{ $labels.container }} 的网络探测数据已超过 5 分钟未更新，探测脚本可能异常'
+          resolved_summary: '云机网络探测数据已恢复更新 - {{ $labels.instance }} {{ $labels.slot }} [{{ $labels.datacenter_name }}]'
+          resolved_description: '板卡：{{ $labels.instance }} 的 {{ $labels.slot }} 云机 {{ $labels.container }} 的网络探测数据已恢复正常更新'

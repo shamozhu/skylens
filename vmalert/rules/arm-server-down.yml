@@ -1,0 +1,16 @@
+groups:
+  - name: arm-server-down
+    rules:
+      - alert: ARMServerDown
+        expr: |
+          up{job=~"arm-0[1-9]"} == 0
+          and on(instance)
+          up{job=~"arm-health-check-0[1-9]"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'ARM 设备离线 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          description: 'ARM 设备 {{ $labels.instance }} ({{ $labels.job }}) 已离线超过 5 分钟'
+          resolved_summary: 'ARM 设备已恢复 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          resolved_description: 'ARM 设备 {{ $labels.instance }} ({{ $labels.job }}) 已恢复在线'

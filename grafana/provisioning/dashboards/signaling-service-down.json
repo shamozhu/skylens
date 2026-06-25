@@ -1,0 +1,125 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {"type": "grafana", "uid": "-- Grafana --"},
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "信令服务不可达监控详情，展示健康检查端点不可达的信令服务。与 signaling-service-health.yml 告警规则一致。",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+      "description": "当前健康检查端点不可达的信令服务数量",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "mappings": [],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "unit": "short",
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 24, "x": 0, "y": 0},
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calulator": "lastNotNull", "fields": "", "values": false},
+        "textMode": "value"
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+          "expr": "count(up{job=~\"signaling-health-check-.+\"} == 0)",
+          "format": "time_series",
+          "hide": false,
+          "instant": true,
+          "interval": "",
+          "intervalFactor": 1,
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "title": "信令服务不可达数量",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+      "description": "展示健康检查端点不可达的信令服务列表\n查询条件与告警规则 SignalingServiceDown 一致：\nup{job=~\"signaling-health-check-.+\"} == 0",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {"align": "auto", "cellOptions": {"type": "auto"}, "inspect": false},
+          "mappings": [],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 80}]},
+          "decimals": 2,
+          "displayName": "",
+          "unit": "short"
+        },
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "job"}, "properties": [{"id": "displayName", "value": "收集器"}, {"id": "custom.filterable", "value": true}]},
+          {"matcher": {"id": "byName", "options": "cluster"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "datacenter"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "project"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "replica"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "Time"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "datacenter_name"}, "properties": [{"id": "displayName", "value": "机房"}, {"id": "custom.filterable", "value": true}]},
+          {"matcher": {"id": "byName", "options": "instance"}, "properties": [{"id": "displayName", "value": "IP"}, {"id": "custom.filterable", "value": true}]},
+          {"matcher": {"id": "byName", "options": "Value"}, "properties": [
+            {"id": "displayName", "value": "状态"},
+            {"id": "mappings", "value": [{"options": {"0": {"text": "❌ 不可达", "color": "red"}}, "type": "value"}]},
+            {"id": "custom.cellOptions", "value": {"type": "color-background"}},
+            {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "red", "value": null}]}}
+          ]}
+        ]
+      },
+      "gridPos": {"h": 20, "w": 24, "x": 0, "y": 4},
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {"show": false, "reducer": ["sum"], "countRows": false, "fields": ""},
+        "columnOrder": ["datacenter_name", "instance", "job", "Value"],
+        "sortBy": [{"displayName": "机房", "desc": false}, {"displayName": "IP", "desc": false}]
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+          "expr": "up{job=~\"signaling-health-check-.+\"} == 0",
+          "format": "table",
+          "hide": false,
+          "instant": true,
+          "interval": "",
+          "intervalFactor": 1,
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "title": "不可达信令服务列表",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["signaling", "service", "down", "alert"],
+  "templating": {"list": []},
+  "time": {"from": "now-5m", "to": "now"},
+  "timepicker": {"refresh_intervals": ["10s", "30s", "1m", "5m"]},
+  "timezone": "",
+  "title": "信令服务不可达监控",
+  "uid": "signaling-service-down",
+  "version": 1
+}

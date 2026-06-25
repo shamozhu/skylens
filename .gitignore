@@ -1,0 +1,6 @@
+vmagent-active
+targets-active
+
+# Go 本地编译产物
+target-discovery/target-discovery
+wechat-webhook/wechat-webhook

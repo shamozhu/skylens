@@ -1,0 +1,29 @@
+modules:
+  default:
+    metrics:
+    - name: health_check_code
+      path: '{ .code }'
+      help: 'Health check response code (200 = OK)'
+
+    - name: health_check_version_code
+      path: '{ .data.version_code }'
+      help: 'Application version code'
+      labels:
+        running_env: '{ .data.running_env }'
+        build_tag: '{ .data.tag }'
+        build_time: '{ .data.build_time }'
+        device_id: '{ .data.device_id }'
+
+    - name: health_check_service_info
+      type: gauge
+      value: '1'
+      path: '{ .data }'
+      help: 'Service build info (env, tag, build_time)'
+      labels:
+        env: '{ .env }'
+        tag: '{ .tag }'
+        build_time: '{ .build_time }'
+
+    timeout: 25s
+    headers:
+      Accept: application/json

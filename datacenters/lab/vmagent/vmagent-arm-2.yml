@@ -1,0 +1,63 @@
+global:
+  scrape_interval: 15s
+  external_labels:
+    cluster: "prod-monitoring"
+    datacenter: "lab"
+    datacenter_name: "实验室"
+    replica: "vmagent-arm-2"
+
+scrape_configs:
+  - job_name: 'vmagent'
+    static_configs:
+      - targets: ['localhost:9109']
+
+  - job_name: 'arm-02'
+    metrics_path: /metrics
+    scrape_interval: 15s
+    file_sd_configs:
+      - files:
+        - /etc/vmagent/targets/targets-arm-2.json
+    relabel_configs:
+      - source_labels: [job]
+        regex: '(.+)'
+        replacement: 'arm-02'
+        target_label: job
+      # instance 仅保留 IP，不带端口
+      - source_labels: [__address__]
+        regex: '(.+):\d+'
+        replacement: '${1}'
+        target_label: instance
+
+  - job_name: 'arm-health-check-02'
+    metrics_path: /probe
+    scrape_interval: 60s
+    scrape_timeout: 30s
+    file_sd_configs:
+      - files:
+        - /etc/vmagent/targets/targets-arm-2.json
+    relabel_configs:
+      - source_labels: [job]
+        regex: '(.+)'
+        replacement: 'arm-health-check-02'
+        target_label: job
+      # 将端口从 9100 替换为 8999
+      - source_labels: [__address__]
+        regex: '(.+):9100'
+        replacement: '${1}:8999'
+        target_label: __address__
+      # 拼接完整 URL 作为 json_exporter 的 target 参数
+      - source_labels: [__address__]
+        regex: '(.+)'
+        replacement: 'http://${1}/health-check'
+        target_label: __param_target
+      # 保留 host 作为 instance 标签（不带端口）
+      - source_labels: [__address__]
+        regex: '(.+):\d+'
+        replacement: '${1}'
+        target_label: instance
+      # 设置 json_exporter module 参数
+      - target_label: __param_module
+        replacement: default
+      # 将请求重定向到 json-exporter
+      - target_label: __address__
+        replacement: json-exporter:9107

@@ -1,0 +1,31 @@
+groups:
+  - name: arm-server-disk
+    rules:
+      - alert: ARMDiskUsageHigh
+        expr: >-
+          (node_filesystem_size_bytes{
+            job=~"arm-0[1-9]",
+            mountpoint=~"^/|/userdata.*"
+          } -
+          node_filesystem_free_bytes{
+            job=~"arm-0[1-9]",
+            mountpoint=~"^/|/userdata.*"
+          }) * 100
+          /
+          node_filesystem_size_bytes{
+            job=~"arm-0[1-9]",
+            mountpoint=~"^/|/userdata.*"
+          }
+          > 95
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'ARM 设备磁盘使用率过高 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          description: |
+            分区 {{ $labels.mountpoint }} (设备 {{ $labels.device }}) 使用率已超过 95%
+            当前使用率: {{ $value | printf "%.2f" }}%
+          resolved_summary: 'ARM 设备磁盘使用率过高已恢复 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          resolved_description: |
+            分区 {{ $labels.mountpoint }} (设备 {{ $labels.device }}) 使用率已恢复正常
+            当前使用率: {{ $value | printf "%.2f" }}%

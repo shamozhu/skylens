@@ -1,0 +1,126 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {"type": "grafana", "uid": "-- Grafana --"},
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "异地监控服务器宕机监控详情，展示公网探测不可达的异地监控节点。与 cross-dc-monitor-down.yml 告警规则一致。",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+      "description": "当前不可达的异地监控服务器数量",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "mappings": [],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "unit": "short",
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 4, "w": 24, "x": 0, "y": 0},
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {"calulator": "lastNotNull", "fields": "", "values": false},
+        "textMode": "value"
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+          "expr": "count(up{job=\"cross-dc-monitor\"} == 0)",
+          "format": "time_series",
+          "hide": false,
+          "instant": true,
+          "interval": "",
+          "intervalFactor": 1,
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "title": "异地监控宕机数量",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+      "description": "展示公网探测不可达的异地监控服务器列表\n查询条件与告警规则 CrossDCMonitorDown 一致：\nup{job=\"cross-dc-monitor\"} == 0",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {"align": "auto", "cellOptions": {"type": "auto"}, "inspect": false},
+          "mappings": [],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 80}]},
+          "decimals": 2,
+          "displayName": "",
+          "unit": "short"
+        },
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "job"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "cluster"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "datacenter"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "project"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "replica"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "Time"}, "properties": [{"id": "custom.hidden", "value": true}]},
+          {"matcher": {"id": "byName", "options": "datacenter_name"}, "properties": [{"id": "displayName", "value": "上报机房"}, {"id": "custom.filterable", "value": true}]},
+          {"matcher": {"id": "byName", "options": "target_datacenter_name"}, "properties": [{"id": "displayName", "value": "目标机房"}, {"id": "custom.filterable", "value": true}]},
+          {"matcher": {"id": "byName", "options": "instance"}, "properties": [{"id": "displayName", "value": "IP"}, {"id": "custom.filterable", "value": true}]},
+          {"matcher": {"id": "byName", "options": "Value"}, "properties": [
+            {"id": "displayName", "value": "状态"},
+            {"id": "mappings", "value": [{"options": {"0": {"text": "❌ 离线", "color": "red"}}, "type": "value"}]},
+            {"id": "custom.cellOptions", "value": {"type": "color-background"}},
+            {"id": "thresholds", "value": {"mode": "absolute", "steps": [{"color": "red", "value": null}]}}
+          ]}
+        ]
+      },
+      "gridPos": {"h": 20, "w": 24, "x": 0, "y": 4},
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {"show": false, "reducer": ["sum"], "countRows": false, "fields": ""},
+        "columnOrder": ["datacenter_name", "target_datacenter_name", "instance", "Value"],
+        "sortBy": [{"displayName": "上报机房", "desc": false}, {"displayName": "目标机房", "desc": false}]
+      },
+      "pluginVersion": "12.1.0",
+      "targets": [
+        {
+          "datasource": {"type": "prometheus", "uid": "P4169E866C3094E38"},
+          "expr": "up{job=\"cross-dc-monitor\"} == 0",
+          "format": "table",
+          "hide": false,
+          "instant": true,
+          "interval": "",
+          "intervalFactor": 1,
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "title": "宕机异地监控服务器列表",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["cross-dc", "monitor", "down", "alert"],
+  "templating": {"list": []},
+  "time": {"from": "now-5m", "to": "now"},
+  "timepicker": {"refresh_intervals": ["10s", "30s", "1m", "5m"]},
+  "timezone": "",
+  "title": "异地监控服务器宕机监控",
+  "uid": "cross-dc-monitor-down",
+  "version": 1
+}

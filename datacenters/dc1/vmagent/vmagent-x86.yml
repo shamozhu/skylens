@@ -1,0 +1,87 @@
+global:
+  scrape_interval: 15s
+  external_labels:
+    cluster: "prod-monitoring"
+    datacenter: "dc1"
+    datacenter_name: "示例机房1"
+    replica: "vmagent-x86"
+
+scrape_configs:
+  - job_name: "vmagent"
+    static_configs:
+      - targets: ["localhost:9109"]
+
+  - job_name: "x86-01"
+    basic_auth:
+      username: metrics-collector
+      password: "changeme"
+    metrics_path: /metrics
+    scrape_interval: 15s
+    file_sd_configs:
+      - files:
+          - /etc/vmagent/targets/targets-x86.json
+    relabel_configs:
+      - source_labels: [job]
+        regex: '(.+)'
+        replacement: 'x86-01'
+        target_label: job
+      - source_labels: [__address__]
+        regex: '(.+):\d+'
+        replacement: '${1}'
+        target_label: instance
+
+  # - job_name: 'x86-test'
+  #   basic_auth:
+  #     username: metrics-collector
+  #     password: "changeme"
+  #   metrics_path: /metrics
+  #   scrape_interval: 15s
+  #   static_configs:
+  #     - targets: ['10.10.0.100:9108']
+  #       labels:
+  #         job: 'x86-01'
+  #         instance: 'test-node-exporter:9108'
+  #         project: 'example-project'
+
+  - job_name: 'signaling-health-check-dc1'
+    metrics_path: /probe
+    scrape_interval: 30s
+    scrape_timeout: 25s
+    static_configs:
+      - targets: ['192.0.2.100:8999']
+        labels:
+          project: signaling
+    relabel_configs:
+      - source_labels: [job]
+        regex: '(.+)'
+        replacement: 'signaling-health-check-dc1'
+        target_label: job
+      - source_labels: [__address__]
+        regex: '(.+)'
+        replacement: 'http://${1}/health-check'
+        target_label: __param_target
+      - source_labels: [__address__]
+        regex: '(.+):\d+'
+        replacement: '${1}'
+        target_label: instance
+      - target_label: __param_module
+        replacement: default
+      - target_label: __address__
+        replacement: json-exporter:9107
+  - job_name: 'cross-dc-monitor-dc2'
+    basic_auth:
+      username: metrics-collector
+      password: "changeme"
+    metrics_path: /metrics
+    scrape_interval: 30s
+    scrape_timeout: 25s
+    static_configs:
+      - targets: ['203.0.113.20:9100']
+        labels:
+          target_datacenter: 'dc2'
+          target_datacenter_name: '示例机房2'
+    relabel_configs:
+      - target_label: job
+        replacement: 'cross-dc-monitor'
+      - target_label: instance
+        replacement: '192.0.2.20'

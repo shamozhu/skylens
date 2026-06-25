@@ -1,0 +1,43 @@
+global:
+  scrape_interval: 15s
+  external_labels:
+    cluster: "prod-monitoring"
+    datacenter: "lab"
+    datacenter_name: "实验室"
+    replica: "vmagent-x86"
+
+scrape_configs:
+  - job_name: 'vmagent'
+    static_configs:
+      - targets: ['localhost:9109']
+
+  - job_name: 'x86-01'
+    basic_auth:
+      username: metrics-collector
+      password: "changeme"
+    metrics_path: /metrics
+    scrape_interval: 15s
+    http_sd_configs:
+      - url: 'http://target-discovery:8080/api/targets/x86'
+    relabel_configs:
+      - source_labels: [job]
+        regex: '(.+)'
+        replacement: 'x86-01'
+        target_label: job
+      - source_labels: [__address__]
+        regex: '(.+):\d+'
+        replacement: '${1}'
+        target_label: instance
+
+  - job_name: 'x86-test'
+    basic_auth:
+      username: metrics-collector
+      password: "changeme"
+    metrics_path: /metrics
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['10.20.0.100:9100']
+        labels:
+          job: 'x86-01'
+          instance: 'test-node-exporter:9108'
+          project: 'example-project'

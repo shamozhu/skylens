@@ -1,0 +1,24 @@
+groups:
+  - name: signaling-service-health
+    rules:
+      - alert: SignalingServiceDown
+        expr: up{job=~"signaling-health-check-.+"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: '信令服务不可达 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          description: '信令服务 {{ $labels.instance }} 健康检查端点不可达，持续超过 1 分钟'
+          resolved_summary: '信令服务已恢复 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          resolved_description: '信令服务 {{ $labels.instance }} 健康检查端点已恢复可达'
+
+      - alert: SignalingServiceUnhealthy
+        expr: health_check_code{job=~"signaling-health-check-.+"} != 200
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: '信令服务异常 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          description: '信令服务 {{ $labels.instance }} 健康检查返回 code={{ $value }}，非正常值 200，持续超过 1 分钟'
+          resolved_summary: '信令服务已恢复正常 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          resolved_description: '信令服务 {{ $labels.instance }} 健康检查已恢复正常返回 200'

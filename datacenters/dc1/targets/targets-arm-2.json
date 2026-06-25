@@ -1,0 +1,13 @@
+[
+    {
+        "targets": [
+            "198.51.100.2:9100",
+            "198.51.100.3:9100"
+        ],
+        "labels": {
+            "job": "arm-02",
+            "project": "example-project",
+            "group": "arm-2"
+        }
+    }
+]

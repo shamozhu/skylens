@@ -1,0 +1,13 @@
+groups:
+  - name: cross-dc-monitor-down
+    rules:
+      - alert: CrossDCMonitorDown
+        expr: up{job="cross-dc-monitor"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: '异地监控服务器宕机 - {{ $labels.target_datacenter_name }} [由 {{ $labels.datacenter_name }} 上报]'
+          description: '{{ $labels.target_datacenter_name }} 监控服务器 {{ $labels.instance }} 已无法访问超过 2 分钟（经由 {{ $labels.datacenter_name }} 公网探测）'
+          resolved_summary: '异地监控服务器已恢复 - {{ $labels.target_datacenter_name }} [由 {{ $labels.datacenter_name }} 上报]'
+          resolved_description: '{{ $labels.target_datacenter_name }} 监控服务器 {{ $labels.instance }} 已恢复可访问'

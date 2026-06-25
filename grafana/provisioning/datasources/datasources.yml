@@ -1,0 +1,29 @@
+apiVersion: 1
+
+datasources:
+  - name: VictoriaMetrics
+    type: prometheus
+    url: http://victoriametrics:9100
+    access: proxy
+    isDefault: true
+    editable: true
+    jsonData:
+      httpMethod: POST
+      manageAlerts: true
+      prometheusType: Prometheus
+
+  - name: VictoriaLogs
+    type: loki
+    url: http://victorialogs:9101/user/0/loki
+    access: proxy
+    editable: true
+    jsonData:
+      maxLines: 1000
+
+  - name: Alertmanager
+    type: alertmanager
+    url: http://alertmanager:9104
+    access: proxy
+    editable: true
+    jsonData:
+      implementation: prometheus

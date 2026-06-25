@@ -1,0 +1,34 @@
+groups:
+  - name: x86-server-disk
+    rules:
+      - alert: X86DiskUsageHigh
+        expr: >-
+          (node_filesystem_size_bytes{
+            job=~"x86-0[1-9]",
+            mountpoint=~"/|/data.*",
+            device=~"/dev/sd[a-z]+1"
+          } -
+          node_filesystem_free_bytes{
+            job=~"x86-0[1-9]",
+            mountpoint=~"/|/data.*",
+            device=~"/dev/sd[a-z]+1"
+          }) * 100
+          /
+          node_filesystem_size_bytes{
+            job=~"x86-0[1-9]",
+            mountpoint=~"/|/data.*",
+            device=~"/dev/sd[a-z]+1"
+          }
+          > 95
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'x86 服务器磁盘使用率过高 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          description: |
+            分区 {{ $labels.mountpoint }} (设备 {{ $labels.device }}) 使用率已超过 95%
+            当前使用率: {{ $value | printf "%.2f" }}%
+          resolved_summary: 'x86 服务器磁盘使用率过高已恢复 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          resolved_description: |
+            分区 {{ $labels.mountpoint }} (设备 {{ $labels.device }}) 使用率已恢复正常
+            当前使用率: {{ $value | printf "%.2f" }}%

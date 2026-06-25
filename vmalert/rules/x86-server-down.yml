@@ -1,0 +1,13 @@
+groups:
+  - name: x86-server-down
+    rules:
+      - alert: X86ServerDown
+        expr: up{job=~"x86-0[1-9]"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'x86 服务器宕机/离线 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          description: 'x86 服务器 {{ $labels.instance }} 已宕机超过 2 分钟'
+          resolved_summary: 'x86 服务器已恢复 - {{ $labels.instance }} [{{ $labels.datacenter_name }}]'
+          resolved_description: 'x86 服务器 {{ $labels.instance }} 已恢复在线'
